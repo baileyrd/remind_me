@@ -2,6 +2,15 @@
 
 [![CI](https://github.com/baileyrd/remind_me/actions/workflows/ci.yml/badge.svg)](https://github.com/baileyrd/remind_me/actions/workflows/ci.yml)
 
+> **⚠️ Deprecated.** This project is superseded by
+> [`rusty_remind_me`](https://github.com/baileyrd/rusty_remind_me), a Rust
+> rewrite that reads and writes the same SQLite database and implements the
+> same MCP tool surface — a drop-in replacement, not a fork to reconcile
+> with. No new features land here; `remind_me_check_update` and
+> `remind_me_self_update` now just point back at this notice. See
+> [`rusty_remind_me`'s `docs/CUTOVER.md`](https://github.com/baileyrd/rusty_remind_me/blob/main/docs/CUTOVER.md)
+> for the client migration runbook.
+
 Persistent, searchable memory that works across **Claude.ai**, **Claude Code**, and **Claude Desktop** — with intelligent retrieval, multi-machine sync, and a built-in dashboard UI.
 
 ## Features
@@ -461,8 +470,8 @@ The stats view replaces the main content area with summary cards, horizontal bar
 | `remind_me_webhook_status` | Push/webhook ingestion status: bind/port, request counters, recent errors |
 | `remind_me_revoke_clients` | List OAuth connector clients, or revoke one (with all of its tokens) |
 | `remind_me_api_key` | Create, list, or revoke named, scope-limited (`read`/`read-write`) dashboard API keys — see [Authentication](#authentication) |
-| `remind_me_check_update` | Check if a newer version is available on origin/main |
-| `remind_me_self_update` | Pull latest changes from origin and reinstall the package |
+| `remind_me_check_update` | **Deprecated.** Returns a static notice: this project no longer tracks `origin/main`, development moved to [`rusty_remind_me`](https://github.com/baileyrd/rusty_remind_me) |
+| `remind_me_self_update` | **Deprecated.** Returns the same notice; no longer pulls or installs anything |
 
 51 tools + 8 prompts + 4 resources (`memory://stats`, `memory://categories`, `wiki://schema`, `wiki://index`).
 

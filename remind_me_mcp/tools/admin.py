@@ -1649,6 +1649,21 @@ async def remind_me_api_key(action: str = "list", name: str = "", scope: str = "
 # ---------------------------------------------------------------------------
 
 
+_RUSTY_REMIND_ME_URL = "https://github.com/baileyrd/rusty_remind_me"
+_DEPRECATION_NOTICE = (
+    "## remind-me-mcp is deprecated\n\n"
+    "This project no longer tracks its own `origin/main` for updates. "
+    f"Development has moved to [`rusty_remind_me`]({_RUSTY_REMIND_ME_URL}), a "
+    "Rust rewrite that reads and writes the same SQLite database and "
+    "implements the same MCP tool surface — a drop-in replacement, not a "
+    "fork to reconcile with.\n\n"
+    f"See [`docs/CUTOVER.md`]({_RUSTY_REMIND_ME_URL}/blob/main/docs/CUTOVER.md) "
+    "in that repository for the client migration runbook.\n\n"
+    "`remind_me_self_update` no longer pulls or installs anything; it "
+    "returns this same notice."
+)
+
+
 @mcp.tool(
     name="remind_me_check_update",
     annotations={
@@ -1656,99 +1671,52 @@ async def remind_me_api_key(action: str = "list", name: str = "", scope: str = "
         "readOnlyHint": True,
         "destructiveHint": False,
         "idempotentHint": True,
-        "openWorldHint": True,
+        "openWorldHint": False,
     },
 )
 async def remind_me_check_update() -> str:
-    """Check if a newer version of remind-me-mcp is available on origin/main.
+    """Report that this project is deprecated in favor of `rusty_remind_me`.
 
-    Fetches from the remote repository and compares commits. This is a
-    read-only operation — it does not modify any files.
+    This package no longer fetches or compares against its own
+    `origin/main` — development has moved to `rusty_remind_me`, a Rust
+    rewrite that is schema- and tool-compatible with this one. This makes
+    no network call; it is a static notice.
 
     Returns:
-        str: Markdown-formatted version status with commit comparison.
+        str: Markdown deprecation notice pointing at the successor project.
     """
-    from remind_me_mcp.updater import check_for_update
-
-    status = await asyncio.to_thread(check_for_update)
-
-    if status.error:
-        return f"**Update check failed:** {status.error}"
-
-    lines = ["## remind-me-mcp Version Status\n"]
-    lines.append(f"**Installed version:** `{status.installed_version}`")
-    lines.append(f"**Local commit:** `{status.local_commit}`")
-    lines.append(f"**Remote commit:** `{status.remote_commit}`")
-
-    if status.update_available:
-        lines.append(
-            f"\n**Update available** — {status.commits_behind} "
-            f"commit{'s' if status.commits_behind != 1 else ''} behind"
-        )
-        if status.commit_messages:
-            lines.append("\n### Recent changes")
-            for msg in status.commit_messages[:10]:
-                lines.append(f"- `{msg}`")
-        lines.append(
-            "\nRun `remind_me_self_update` to pull and install the latest version."
-        )
-    else:
-        lines.append("\n**Up to date.**")
-
-    if status.repo_path:
-        lines.append(f"\n_Repository: `{status.repo_path}`_")
-    if status.origin_url:
-        lines.append(f"_Origin: `{status.origin_url}`_")
-
-    return "\n".join(lines)
+    return _DEPRECATION_NOTICE
 
 
 @mcp.tool(
     name="remind_me_self_update",
     annotations={
         "title": "Self-Update",
-        "readOnlyHint": False,
+        "readOnlyHint": True,
         "destructiveHint": False,
         "idempotentHint": True,
-        "openWorldHint": True,
+        "openWorldHint": False,
     },
 )
 async def remind_me_self_update(force: bool = False) -> str:
-    """Pull the latest changes from origin/main and reinstall the package.
+    """Deprecated: no longer pulls or installs anything.
 
-    Performs ``git pull --ff-only`` followed by ``pip install -e .``.
-    Refuses to run if the working tree has uncommitted changes, unless
-    ``force=True`` is passed.
-
-    After a successful update, the MCP server should be restarted for
-    changes to take effect.
+    This package is frozen in favor of `rusty_remind_me` (see
+    `remind_me_check_update`). This used to run `git pull --ff-only`
+    followed by `pip install -e .` against `origin/main`; that path has
+    been removed outright rather than left to silently no-op partway
+    through, since a pull with no matching install (or the reverse) is
+    worse than doing nothing.
 
     Args:
-        force: Skip dirty-tree check if True. Defaults to False.
+        force: Accepted for backward compatibility with existing callers.
+            Has no effect — this tool takes no action.
 
     Returns:
-        str: Markdown-formatted result with version change and restart instructions.
+        str: The same deprecation notice as `remind_me_check_update`.
     """
-    from remind_me_mcp.updater import perform_update
-
-    result = await asyncio.to_thread(perform_update, force=force)
-
-    if not result.success:
-        return f"**Update failed:** {result.error}"
-
-    lines = ["## Update Successful\n"]
-    lines.append(f"**Previous:** `{result.previous_version}` (commit `{result.previous_commit}`)")
-    lines.append(f"**Updated to:** `{result.new_version}` (commit `{result.new_commit}`)")
-    if result.origin_url:
-        lines.append(f"**Origin:** `{result.origin_url}`")
-
-    if result.restart_required:
-        lines.append(
-            "\n**Restart required.** The MCP server must be restarted "
-            "for the new version to take effect."
-        )
-
-    return "\n".join(lines)
+    del force  # kept for signature/back-compat only; this tool now does nothing
+    return _DEPRECATION_NOTICE
 
 
 # ---------------------------------------------------------------------------

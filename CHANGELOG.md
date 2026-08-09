@@ -16,6 +16,8 @@ Format: Added / Changed / Deprecated / Removed / Fixed / Security, newest first.
 - MCP: `GET /count` on the peer server and a `remind_me_sync_reconcile_peer` tool, so peer drift is observable; `remind_me_sync_reconcile` gains an opt-in `quick` pre-check.
 - CI: `hub-e2e` job runs `hub/e2e_test.py` against a live Postgres — the hub's first automatic runtime coverage — plus a guard requiring a `HUB_VERSION` bump when `hub/main.py` changes.
 - MCP: `GET /api/versions` — this node's build and, when sync is configured, the hub's (probed live, `null` when unreachable); the dashboard header shows both.
+### Deprecated
+- **This project is deprecated in favor of [`rusty_remind_me`](https://github.com/baileyrd/rusty_remind_me),** a Rust rewrite that reads/writes the same SQLite database and implements the same MCP tool surface. `remind_me_check_update` and `remind_me_self_update` no longer fetch or pull `origin/main` — both now return a static notice pointing at the successor repo's `docs/CUTOVER.md` migration runbook. See `README.md` for the full notice and migration pointer.
 ### Changed
 - MCP: `__version__` now resolves in `remind_me_mcp/version.py` so HTTP surfaces can import it without cycling through the package root; `from remind_me_mcp import __version__` still works.
 ### Fixed
