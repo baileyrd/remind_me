@@ -13,6 +13,7 @@ searches never being polled, and cleanup of seen-memory rows on delete.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import threading
@@ -21,6 +22,27 @@ import pytest
 
 from remind_me_mcp import config, notifications, saved_searches
 from remind_me_mcp.models import MemorySearchInput
+from remind_me_mcp.tools import _background_tasks
+
+
+async def _drain_background_tasks() -> None:
+    """Await every in-flight fire-and-forget task before touching db_conn again.
+
+    memory_search's access-tracking write (record_accesses/record_co_retrieval,
+    tools/search.py:_record_envelope_access) is intentionally fire-and-forget,
+    scheduled via asyncio.to_thread and never awaited by the caller. In
+    production that thread gets its own connection from _get_db() (thread-
+    local), so it never overlaps the caller's. The db_conn fixture hands out
+    one shared sqlite3.Connection to every caller instead (see
+    db_conn_concurrent's docstring in conftest.py for why that's unsafe
+    under real concurrency), so without this, a test that touches db_conn
+    again right after a search races that background thread on one
+    connection object: sqlite3.OperationalError("not an error"),
+    non-deterministically -- observed on CPython 3.11 CI, not 3.12.
+    """
+    if _background_tasks:
+        await asyncio.gather(*_background_tasks)
+
 
 # ---------------------------------------------------------------------------
 # Migration
@@ -114,6 +136,7 @@ async def test_delete_cleans_up_seen_memory_rows(
 
     saved = saved_searches.save_search(db_conn, "cleanup", "gamma", watch=True)
     await saved_searches.poll_saved_search(db_conn, saved)  # seeds one row
+    await _drain_background_tasks()
 
     seen_before = db_conn.execute(
         "SELECT COUNT(*) AS c FROM saved_search_seen_memories WHERE saved_search_id = ?",
@@ -175,6 +198,7 @@ async def test_run_saved_search_respects_include_sensitive_default(
     saved_off = saved_searches.save_search(db_conn, "sens", "topsecret sensitive")
     excluded = await saved_searches.execute_saved_search(saved_off)
     assert "topsecret sensitive alpha content" not in excluded
+    await _drain_background_tasks()
 
     saved_on = saved_searches.save_search(
         db_conn, "sens", "topsecret sensitive", include_sensitive=True
@@ -204,6 +228,7 @@ async def test_first_poll_seeds_without_notifying(
 
     saved = saved_searches.save_search(db_conn, "alpha watch", "alpha", watch=True)
     new_count = await saved_searches.poll_saved_search(db_conn, saved)
+    await _drain_background_tasks()
 
     assert new_count == 0
     assert calls == []
@@ -223,11 +248,13 @@ async def test_later_poll_notifies_once_on_genuinely_new_match_then_stops(
 
     saved = saved_searches.save_search(db_conn, "alpha watch", "alpha", watch=True)
     seeded = await saved_searches.poll_saved_search(db_conn, saved)
+    await _drain_background_tasks()
     assert seeded == 0
     assert calls == []
 
     new_mem = memory_factory(content="alpha roadmap update")
     new_count = await saved_searches.poll_saved_search(db_conn, saved)
+    await _drain_background_tasks()
 
     assert new_count == 1
     assert len(calls) == 1
@@ -239,6 +266,7 @@ async def test_later_poll_notifies_once_on_genuinely_new_match_then_stops(
     # same match.
     calls.clear()
     again = await saved_searches.poll_saved_search(db_conn, saved)
+    await _drain_background_tasks()
     assert again == 0
     assert calls == []
 
