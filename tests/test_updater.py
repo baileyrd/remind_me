@@ -16,7 +16,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from remind_me_mcp.updater import (
-    UpdateResult,
     UpdateStatus,
     _find_repo_root,
     _find_uv,
@@ -743,70 +742,38 @@ def test_auto_update_check_default_enabled() -> None:
 
 
 @pytest.mark.asyncio
-async def test_check_update_tool_returns_markdown() -> None:
-    """remind_me_check_update MCP tool returns markdown status."""
+async def test_check_update_tool_reports_deprecation() -> None:
+    """remind_me_check_update no longer fetches origin/main.
+
+    It's a static deprecation notice pointing at rusty_remind_me now — this
+    project no longer tracks its own updates.
+    """
     from remind_me_mcp.tools import remind_me_check_update
 
-    fake_status = UpdateStatus(
-        installed_version="1.0.0",
-        local_commit="abc123",
-        remote_commit="def456",
-        update_available=True,
-        commits_behind=3,
-        commit_messages=["def456 New feature"],
-        repo_path="/fake/repo",
-    )
-
-    with patch("remind_me_mcp.updater.check_for_update", return_value=fake_status):
+    with patch("remind_me_mcp.updater.check_for_update") as fake_check:
         result = await remind_me_check_update()
 
-    assert "Version Status" in result
-    assert "1.0.0" in result
-    assert "Update available" in result
-    assert "3 commit" in result
+    fake_check.assert_not_called()
+    assert "deprecated" in result.lower()
+    assert "rusty_remind_me" in result
+    assert "docs/CUTOVER.md" in result
 
 
 @pytest.mark.asyncio
-async def test_check_update_tool_shows_origin_when_present() -> None:
-    from remind_me_mcp.tools import remind_me_check_update
+async def test_self_update_tool_reports_deprecation_and_takes_no_action() -> None:
+    """remind_me_self_update no longer runs git pull/pip install.
 
-    fake_status = UpdateStatus(
-        installed_version="1.0.0",
-        local_commit="abc123",
-        remote_commit="abc123",
-        update_available=False,
-        commits_behind=0,
-        origin_url="https://github.com/example/remind_me.git",
-    )
-
-    with patch("remind_me_mcp.updater.check_for_update", return_value=fake_status):
-        result = await remind_me_check_update()
-
-    assert "https://github.com/example/remind_me.git" in result
-
-
-@pytest.mark.asyncio
-async def test_self_update_tool_returns_restart_notice() -> None:
-    """remind_me_self_update MCP tool returns restart notice on success."""
+    `force=True` (the flag that used to skip the dirty-tree check) must not
+    resurrect the old pull-and-install behavior.
+    """
     from remind_me_mcp.tools import remind_me_self_update
 
-    fake_result = UpdateResult(
-        success=True,
-        previous_commit="abc123",
-        new_commit="def456",
-        previous_version="1.0.0",
-        new_version="1.1.0",
-        pip_output="installed",
-        restart_required=True,
-    )
+    with patch("remind_me_mcp.updater.perform_update") as fake_update:
+        result = await remind_me_self_update(force=True)
 
-    with patch("remind_me_mcp.updater.perform_update", return_value=fake_result):
-        result = await remind_me_self_update()
-
-    assert "Update Successful" in result
-    assert "1.0.0" in result
-    assert "1.1.0" in result
-    assert "Restart required" in result
+    fake_update.assert_not_called()
+    assert "deprecated" in result.lower()
+    assert "rusty_remind_me" in result
 
 
 # ---------------------------------------------------------------------------
